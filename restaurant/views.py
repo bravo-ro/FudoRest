@@ -41,15 +41,24 @@ class CategoriaMenuViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [AllowAny]
 
 
-class PlatoViewSet(viewsets.ReadOnlyModelViewSet):
+class PlatoViewSet(viewsets.ModelViewSet):
     """
-    GET /api/platos/ y /api/platos/<id>/: catálogo completo de platos.
+    CRUD de platos en /api/platos/ y /api/platos/<id>/.
 
-    Incluye platos agotados y de categorías inactivas. select_related('categoria')
-    trae la categoría en la misma consulta y evita N+1 por categoria_nombre.
-    Lectura pública, escribir requiere autenticación.
+    GET es público y devuelve el catálogo completo. 
+    POST, PUT, PATCH y DELETE requieren un access token JWT en la cabecera Authorization: Bearer. select_related('categoria') trae la categoría en la misma consulta y evita N+1 por categoria_nombre.
     """
 
     queryset = Plato.objects.select_related('categoria')
     serializer_class = PlatoSerializer
     permission_classes = [IsAuthenticatedOrReadOnly]
+
+    def perform_destroy(self, instance):
+        # Guarda la referencia a la foto antes de borrar el registro
+        imagen = instance.imagen
+        instance.delete()
+
+        # Django no borra el archivo al eliminar el registro, se borra aquí para no dejar fotos huérfanas en media/platos/
+        # save=False evita que se vuelva a insertar el plato recién eliminado
+        if imagen:
+            imagen.delete(save=False)
